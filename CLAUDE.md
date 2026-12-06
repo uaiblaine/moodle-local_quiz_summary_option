@@ -94,16 +94,16 @@ set, so unopened pages would be submitted unanswered with no warning. Core
 deliberately sends that click to the summary page. Leave the guard alone.
 
 **`coursemodule` is the EMPTY STRING on the add path, not null or 0.**
-`prepare_new_moduleinfo_data()` sets `$data->coursemodule = ''`, and the value
-reaches the DML layer untouched (`where_clause()` special-cases only NULL). A
-bigint comparison against `''` makes PostgreSQL throw `dml_read_exception` and
-the quiz settings page dies, while MySQL coerces it to `0` and looks fine. Cast
+`prepare_new_moduleinfo_data()` sets `$data->coursemodule = ''`. Passed uncast to
+the int-typed `option::is_shown()`, it throws a `TypeError` and the quiz settings
+page dies; a query reached with `''` would fail differently by database
+(PostgreSQL rejects it in a bigint comparison, MySQL coerces it to `0`). Cast
 before any lookup. `tests/lib_test.php::test_add_form_handles_empty_string_coursemodule`
 is the regression test, and the stub's default is `''` for that reason.
 
 **An absent form property means "not submitted", never "Show".** Core's public
-`update_module()` API builds a `moduleinfo` carrying only `modulename`, `scale`
-and `type`, and it does set `modulename` to `quiz`, so the plugin's early return
+`update_module()` API passes on the caller's `moduleinfo` and adds only
+`modulename`, a default `scale` and `type`, and it does set `modulename` to `quiz`, so the plugin's early return
 does not save it. Defaulting an absent property silently reset every teacher's
 Hide whenever any tool touched the quiz for another reason.
 

@@ -33,7 +33,7 @@ final class cleanup_orphans_test extends \advanced_testcase {
      * Deleting a whole course leaves orphans behind, and the task clears them.
      *
      * remove_course_contents() never fires course_module_deleted, so the observer
-     * cannot see this path — which is exactly why the task exists. The first block
+     * cannot see this path; that is why the task exists. The first block
      * of assertions is what proves the orphans were really there to remove.
      *
      * @return void

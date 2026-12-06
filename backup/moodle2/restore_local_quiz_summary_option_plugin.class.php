@@ -48,11 +48,11 @@ class restore_local_quiz_summary_option_plugin extends restore_local_plugin {
     /**
      * Store the restored option against the new course module.
      *
-     * Core dispatches this with the chunk's tags as an ARRAY, not an object.
-     * The write goes through option::set() so that restoring into a course module
-     * that already has a row updates it instead of hitting the unique index on cmid
-     * and aborting the whole restore. No event is logged: the change belongs to the
-     * restore, not to a person acting on the quiz.
+     * Core passes the element's tags as an array, not an object. The write goes through
+     * option::set() so that restoring into a course module that already has a row
+     * updates it instead of hitting the unique index on cmid and aborting the whole
+     * restore. No event is logged: the change belongs to the restore, not to a person
+     * acting on the quiz.
      *
      * @param array $data The backed up element, holding show_summary.
      * @return void

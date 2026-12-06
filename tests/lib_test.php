@@ -100,12 +100,11 @@ final class lib_test extends \advanced_testcase {
     }
 
     /**
-     * The add-a-quiz form works, where core supplies the EMPTY STRING as the cmid.
+     * The add-a-quiz form works, where core supplies an empty string as the cmid.
      *
      * prepare_new_moduleinfo_data() sets coursemodule to '' rather than to null or 0.
-     * Feeding that into a bigint comparison makes PostgreSQL abort the request, so
-     * this test fails on the pgsql legs the moment the cast in lib.php is removed —
-     * and passes on MySQL either way, which is why the defect survived for years.
+     * Without the cast in lib.php, passing '' to the int parameter of
+     * option::is_shown() throws a TypeError, so this test fails on every database.
      *
      * @return void
      */
@@ -250,9 +249,9 @@ final class lib_test extends \advanced_testcase {
     /**
      * A moduleinfo without the property leaves the stored value alone.
      *
-     * Core's own update_module() API builds a moduleinfo carrying only modulename,
-     * scale and type, so treating an absent property as "show" would silently undo
-     * a teacher's setting whenever any tool updated the quiz for another reason.
+     * Core's update_module() API adds only modulename, scale and type to the caller's
+     * moduleinfo, so treating an absent property as "show" would silently undo a
+     * teacher's setting whenever any tool updated the quiz for another reason.
      *
      * @return void
      */
@@ -265,7 +264,7 @@ final class lib_test extends \advanced_testcase {
         local_quiz_summary_option_coursemodule_edit_post_actions($this->moduleinfo($cmid, null), null);
         $this->assertSame(0, (int) $DB->get_field('local_quiz_summary_option', 'show_summary', ['cmid' => $cmid]));
 
-        // Control: the same call WITH the property does rewrite the value.
+        // Control: the same call with the property does rewrite the value.
         local_quiz_summary_option_coursemodule_edit_post_actions($this->moduleinfo($cmid, option::SHOW), null);
         $this->assertSame(1, (int) $DB->get_field('local_quiz_summary_option', 'show_summary', ['cmid' => $cmid]));
     }

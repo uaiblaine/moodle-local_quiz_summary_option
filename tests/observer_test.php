@@ -48,7 +48,7 @@ final class observer_test extends \advanced_testcase {
      * Deleting a quiz through core removes its stored option and nothing else.
      *
      * The second quiz is the control: if the observer deleted indiscriminately, or
-     * if the test passed because nothing was ever stored, it would go red.
+     * if the test passed because nothing was ever stored, it would fail.
      *
      * @return void
      */

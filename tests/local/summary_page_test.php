@@ -110,7 +110,7 @@ final class summary_page_test extends \advanced_testcase {
      *
      * Each case is the base last-page submit with one field changed, so the two
      * expected-true rows are the controls for every expected-false row: if the
-     * arrangement ever stopped reaching the decision at all, those two go red.
+     * arrangement ever stopped reaching the decision at all, those two fail.
      *
      * @return array
      */

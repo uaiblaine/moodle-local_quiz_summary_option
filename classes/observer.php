@@ -29,9 +29,8 @@ class observer {
     /**
      * Drop the stored option when its course module is deleted.
      *
-     * Deleting by course module id unconditionally rather than only for quizzes: the
-     * write is a single indexed delete, and keying it on the module name would leak
-     * rows for good if the name in the event ever disagreed with what was stored.
+     * Runs for every module type, not only quizzes: it is one indexed delete, and a
+     * module-name filter could only leave rows behind for the orphan cleanup task.
      *
      * @param \core\event\course_module_deleted $event The event, whose objectid is the cmid.
      * @return void
