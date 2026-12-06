@@ -30,24 +30,18 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(observer::class)]
 final class observer_test extends \advanced_testcase {
     /**
-     * Delete a course module through whichever core API the branch offers.
+     * Delete a course module the way the course page does.
      *
-     * Moodle 5.2 moved this into core_courseformat and deprecated the global
-     * function, whose debugging() notice would fail the suite; Moodle 5.1 has no
-     * cmactions::delete() at all. Both paths fire \core\event\course_module_deleted,
-     * which is what the observer is registered for.
+     * The global course_delete_module() is deprecated since Moodle 5.2, and its
+     * deprecation notice would fail the suite. cmactions::delete() fires
+     * \core\event\course_module_deleted, which is what the observer is registered for.
      *
      * @param int $courseid Course the module belongs to.
      * @param int $cmid Course module id.
      * @return void
      */
     private function delete_module(int $courseid, int $cmid): void {
-        if (method_exists(\core_courseformat\local\cmactions::class, 'delete')) {
-            \core_courseformat\formatactions::cm($courseid)->delete($cmid);
-            return;
-        }
-
-        course_delete_module($cmid);
+        \core_courseformat\formatactions::cm($courseid)->delete($cmid);
     }
 
     /**

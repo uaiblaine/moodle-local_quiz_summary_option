@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Changed
+
+- **Moodle 5.3 only.** `$plugin->supported` is `[503, 503]` and `$plugin->requires`
+  is Moodle 5.3.0 (2026100500); CI runs one Moodle 5.03 job with the full PHP x
+  database matrix. Moodle 5.1 and 5.2 stay on `MOODLE_502_STABLE`, frozen at the
+  last 5.1/5.2 commit. Version numbers follow the 5.3 namespace from 2026100500.
+
+### Added
+
+- `LICENSE`, the GPL v3 text beside `COPYING.txt`, which the plugins directory
+  looks for in the package.
+- `tests/marketplace_readiness_test.php`, the fleet's file-only check of the
+  plugins directory requirements.
+
 ## [v0.2.0] - 2026-08-27
 
 First release of the fork under `github.com/uaiblaine`, targeting Moodle 5.1 and
