@@ -40,12 +40,11 @@ class hook_callbacks {
             return;
         }
 
-        /* The hook manager registers db/hooks.php callbacks for every plugin present
-           on disk (\core\hook\manager::get_hook_callbacks() lists them with
-           core_component::get_plugin_list()), whereas the legacy callback path this
-           replaces skipped plugins that were not installed yet. Without this check a
-           plugin copied onto the web nodes before the upgrade is run would query a
-           table that does not exist, on every last-page quiz submission. */
+        /* \core\hook\manager registers db/hooks.php callbacks for every plugin on disk
+           (it lists them with core_component::get_plugin_list()), whereas the legacy
+           callback path skipped plugins not installed yet. Without this check, code
+           deployed before the upgrade runs would query a table that does not exist on
+           every last-page quiz submission. */
         if (!get_config('local_quiz_summary_option', 'version')) {
             return;
         }

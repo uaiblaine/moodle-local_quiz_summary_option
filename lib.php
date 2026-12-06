@@ -45,12 +45,10 @@ function local_quiz_summary_option_coursemodule_standard_elements(moodleform_mod
         return;
     }
 
-    /* On the add path core sets coursemodule to the EMPTY STRING
-       (prepare_new_moduleinfo_data()), not to null or zero. Passing that straight
-       into a bigint comparison makes PostgreSQL reject the query and the settings
-       page dies, while MySQL silently coerces it to 0 — so the cast is what keeps
-       "Add an activity -> Quiz" working, and it fails on only half the CI matrix
-       if it is removed. */
+    /* On the add path prepare_new_moduleinfo_data() sets coursemodule to the empty
+       string, not to null or 0. The cast turns it into 0, which option::is_shown()
+       reads as "not saved yet"; uncast, it would throw a TypeError on the int
+       parameter. */
     $cmid = (int) ($current->coursemodule ?? 0);
     $shown = option::is_shown($cmid);
 
@@ -76,12 +74,11 @@ function local_quiz_summary_option_coursemodule_standard_elements(moodleform_mod
     }
 
     /* Publish the stored value on the form's current data. Core's
-       apply_admin_locked_flags() decides whether to freeze an element by comparing the
-       site value against $this->current->$name, and treats a property that is not there
-       as "equal", so a site that locked quiz/local_quiz_summary_option would freeze this
-       field to the site value and the next save would silently overwrite whatever the
-       teacher had chosen. Only on the edit path: on the add path the property would
-       override the site default that apply_admin_defaults() is entitled to set. */
+       apply_admin_locked_flags() freezes a locked element when the site value equals
+       $this->current->$name, and treats a missing property as equal, so a site that
+       locked quiz/local_quiz_summary_option would freeze this field to the site value
+       and the next save would overwrite the teacher's choice. Edit path only: on the
+       add path the property would override the site default from apply_admin_defaults(). */
     $current->local_quiz_summary_option = $shown ? option::SHOW : option::HIDE;
 
     if (!$shown) {
@@ -107,9 +104,9 @@ function local_quiz_summary_option_coursemodule_edit_post_actions($moduleinfo, $
     }
 
     /* An absent property means "not submitted through the settings form", not "show".
-       Core's own update_module() API builds a moduleinfo carrying only modulename,
-       scale and type, so treating absence as the default would silently reset a
-       teacher's Hide back to Show every time an unrelated tool updated the quiz.
+       Core's update_module() API passes on the caller's moduleinfo with only
+       modulename, scale and type added, so treating absence as the default would reset
+       a teacher's Hide to Show every time another tool updated the quiz.
        The element name is frankenstyle-prefixed because it is added into mod_quiz's
        own form namespace, where apply_admin_defaults() binds any quiz admin setting
        whose name matches an element. */

@@ -97,7 +97,7 @@ final class backup_restore_test extends \advanced_testcase {
     }
 
     /**
-     * The course module id of the single quiz in a course.
+     * The course module id of the quiz with the given name in a course.
      *
      * @param int $courseid Course id.
      * @param string $name Quiz name to look for.

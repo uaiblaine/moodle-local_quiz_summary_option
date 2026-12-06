@@ -114,9 +114,9 @@ class option {
      * Delete every row whose course module no longer exists.
      *
      * The observer on course_module_deleted covers a single activity being removed,
-     * but remove_course_contents() never fires that event, so course deletion,
-     * "restore and delete the current contents" and course import all leak rows.
-     * This sweep is the backstop that covers every deletion path.
+     * but remove_course_contents() never fires that event, so course deletion and a
+     * restore or import that deletes the current contents leave rows behind. This
+     * sweep covers every deletion path.
      *
      * @param int $batchsize How many rows to delete per statement.
      * @return int Number of rows removed.

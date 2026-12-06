@@ -152,7 +152,7 @@ final class hook_callbacks_test extends \advanced_testcase {
         hook_callbacks::after_config(new \core\hook\after_config());
         $this->assertArrayNotHasKey('finishattempt', $_GET);
 
-        // Control: restoring the version marker restores the behaviour.
+        // Control: with a version marker present again, the request is rewritten.
         set_config('version', 2026082700, 'local_quiz_summary_option');
         hook_callbacks::after_config(new \core\hook\after_config());
         $this->assertSame(1, $_GET['finishattempt']);

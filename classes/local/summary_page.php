@@ -37,7 +37,8 @@ class summary_page {
     /**
      * Force the attempt to finish immediately when the summary page is hidden.
      *
-     * Every guard below is deliberate; read the comments before relaxing one.
+     * Acts only on a processattempt.php request sent from the last page of an attempt,
+     * for a quiz whose stored option is Hide; each guard below says why it is needed.
      *
      * @return bool True when the request was rewritten to finish the attempt.
      */
@@ -47,21 +48,17 @@ class summary_page {
         /* Browser flow only. Attempts finished through mod_quiz_process_attempt (the
            Moodle app and any client of the official mobile service) reach
            quiz_attempt::process_attempt() without loading this script, so the option
-           has no effect there. That limitation is documented in the help string and
-           in README.md; it cannot be closed from a local plugin. */
+           has no effect there (stated in the help string and README.md). */
         if (!isset($SCRIPT) || $SCRIPT !== self::PROCESS_ATTEMPT_SCRIPT) {
             return false;
         }
 
-        /* nextpage is a hidden field stamped at render time, and mod/quiz/attempt.php
-           sets it to -1 only when is_last_page() is true. It is therefore the plugin's
-           only proof that the student is looking at the last page of the attempt, and
-           it is what stops a mid-attempt "Finish attempt ..." click from submitting
-           pages the student never opened. Widening this guard to cover the navigation
-           block link from earlier pages would trade a minor navigation surprise for
-           blind submission of an unfinished graded attempt — core deliberately sends
-           that click to the summary page, where the confirmation dialog and the
-           unanswered-question count live. Leave it alone. */
+        /* nextpage is a hidden field that mod/quiz/attempt.php sets to -1 only when
+           is_last_page() is true, so it is the only proof that the student is on the
+           last page. Do not widen this guard to the navigation block's "Finish
+           attempt ..." link on earlier pages: core sends that click to the summary page,
+           with its confirmation dialog and unanswered-question count, and skipping it
+           would submit pages the student never opened. */
         if (optional_param('nextpage', 0, PARAM_INT) !== -1) {
             return false;
         }
