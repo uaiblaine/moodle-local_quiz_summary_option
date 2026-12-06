@@ -11,17 +11,19 @@ per-quiz *Summary page* setting and, when it is set to Hide, makes
 student through mod_quiz's summary of attempt page. It owns one table,
 `local_quiz_summary_option` (`cmid`, `show_summary`, unique on `cmid`), holds no
 personal data, and depends on mod_quiz's request vocabulary rather than on any
-API mod_quiz publishes. Supports Moodle **5.1 through 5.2**
-(`$plugin->requires = 2025100600`, `$plugin->supported = [501, 502]`). CI is the
+API mod_quiz publishes. Supports Moodle **5.3 only**
+(`$plugin->requires = 2026100500`, `$plugin->supported = [503, 503]`; version
+numbers in the 5.3 namespace, `20261005XX`). CI is the
 moodle-an-hochschulen reusable workflow, one job per supported branch in
 `.github/workflows/ci.yml` — **update those jobs when `supported` changes**.
-Mounted into m501 and m502 at `local/quiz_summary_option`
+Mounted into m503 and m503b at `local/quiz_summary_option`
 (see `~/dev/moodle-dev/plugins.conf`).
 
 This is a fork of `catalyst/moodle-local_quiz_summary_option`. Inherited files
-keep Catalyst's copyright alongside the fork's; `MOODLE_405_STABLE` and
-`MOODLE_39_STABLE` remain as the older-branch releases and must not be rebased
-onto `main`.
+keep Catalyst's copyright alongside the fork's. The fork diverges from upstream
+on purpose: upstream changes are taken only when they fix something here.
+`MOODLE_502_STABLE` (5.1-5.2), `MOODLE_405_STABLE` and `MOODLE_39_STABLE` are
+frozen older-branch lines and must not be rebased onto `main`.
 
 ## Agent orchestration budget (fleet rule, repeated here on purpose)
 
@@ -53,10 +55,10 @@ definition, and none runs on the session model.
 ## Commands
 
 ```sh
-mdl ci moodle-local_quiz_summary_option           # full CI locally before any push
-mdl ci moodle-local_quiz_summary_option --matrix  # every leg GitHub runs
-mdl phpunit m502 local_quiz_summary_option        # targeted tests
-mdl purge m502                                    # after changing db/hooks.php or db/events.php
+mdl ci moodle-local_quiz_summary_option --branch MOODLE_503_STABLE  # one leg (the default branch is 5.01)
+mdl ci moodle-local_quiz_summary_option --matrix                     # every leg GitHub runs
+mdl phpunit m503 local_quiz_summary_option        # targeted tests
+mdl purge m503                                    # after changing db/hooks.php or db/events.php
 ```
 
 Any change to `db/hooks.php`, `db/events.php` or `db/tasks.php` needs a

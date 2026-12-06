@@ -62,14 +62,15 @@ fields it reads are supplied by the browser.
 Requirements
 ------------
 
-- Moodle 5.1 or later (tested up to Moodle 5.2)
+- Moodle 5.3
 
-For Moodle 4.5 use the `MOODLE_405_STABLE` branch; for Moodle 3.9 use
-`MOODLE_39_STABLE`.
+The plugin has no dependency on another plugin. Older Moodle versions are
+served by frozen branches that receive no new work:
 
 | Moodle version | Branch            | PHP  |
 |----------------|-------------------|------|
-| Moodle 5.1+    | main              | 8.2+ |
+| Moodle 5.3     | main              | 8.3+ |
+| Moodle 5.1–5.2 | MOODLE_502_STABLE | 8.2+ |
 | Moodle 4.5     | MOODLE_405_STABLE | 8.1  |
 | Moodle 3.9     | MOODLE_39_STABLE  | 7.2  |
 
@@ -120,7 +121,7 @@ Credits
 Originally written by **Christina Roperto** at
 [Catalyst IT Australia](https://www.catalyst-au.net/) and published as
 [catalyst/moodle-local_quiz_summary_option](https://github.com/catalyst/moodle-local_quiz_summary_option).
-This fork continues that work for Moodle 5.1 and 5.2. Copyright on the inherited
+This fork continues that work for Moodle 5.3 and diverges from upstream. Copyright on the inherited
 files stays with Catalyst IT.
 
 Issues for this fork belong in

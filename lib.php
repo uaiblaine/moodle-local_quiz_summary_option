@@ -18,7 +18,7 @@
  * Callbacks core looks for in a plugin's lib.php.
  *
  * Only the two course-module form callbacks live here. They have no Hooks API
- * replacement on any supported branch — course/moodleform_mod.php and
+ * replacement on Moodle 5.3 — course/moodleform_mod.php and
  * course/modlib.php still dispatch them through get_plugins_with_function()
  * without the migrated-to-hook flag — so lib.php remains their correct home.
  * The attempt-processing behaviour, which does have a hook, lives in
