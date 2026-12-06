@@ -43,22 +43,20 @@ class summary_page {
      * @return bool True when the request was rewritten to finish the attempt.
      */
     public static function maybe_skip(): bool {
-        global $SCRIPT;
+        global $USER;
 
-        /* Browser flow only. Attempts finished through mod_quiz_process_attempt (the
-           Moodle app and any client of the official mobile service) reach
-           quiz_attempt::process_attempt() without loading this script, so the option
-           has no effect there (stated in the help string and README.md). */
-        if (!isset($SCRIPT) || $SCRIPT !== self::PROCESS_ATTEMPT_SCRIPT) {
+        if (!self::is_target_script()) {
             return false;
         }
 
         /* nextpage is a hidden field that mod/quiz/attempt.php sets to -1 only when
-           is_last_page() is true, so it is the only proof that the student is on the
-           last page. Do not widen this guard to the navigation block's "Finish
-           attempt ..." link on earlier pages: core sends that click to the summary page,
-           with its confirmation dialog and unanswered-question count, and skipping it
-           would submit pages the student never opened. */
+           is_last_page() is true, so it is the only signal that the student is on the
+           last page. It is a navigation guard, not a security control: the field is
+           posted by the browser, and a student can already post finishattempt for their
+           own attempt. Do not widen it to the navigation block's "Finish attempt ..."
+           link on earlier pages: core sends that click to the summary page, with its
+           confirmation dialog and unanswered-question count, and skipping it would
+           submit pages the student never opened. */
         if (optional_param('nextpage', 0, PARAM_INT) !== -1) {
             return false;
         }
@@ -74,12 +72,13 @@ class summary_page {
             return false;
         }
 
-        /* cmid rides on the attempt form's action and on the summary page's own
-           button. It is advisory to core, which authenticates the request from the
-           attempt id instead, so a missing or unknown value simply means "no stored
-           option" and the summary page is shown. PARAM_INT also normalises the empty
-           string to 0, which keeps the lookup off the database entirely. */
-        if (option::is_shown(optional_param('cmid', 0, PARAM_INT))) {
+        /* The quiz comes from the attempt record, restricted to the current user's own
+           attempts; the posted cmid is not read. Core checks that cmid against the
+           attempt only after this hook has run, and processattempt.php refuses another
+           user's attempt only after require_login(), so neither may decide here. A
+           visitor who is not logged in has no attempts and gets the summary page. */
+        $cmid = option::attempt_cmid(optional_param('attempt', 0, PARAM_INT), (int) ($USER->id ?? 0));
+        if (option::is_shown($cmid)) {
             return false;
         }
 
@@ -88,5 +87,21 @@ class summary_page {
         $_GET['finishattempt'] = 1;
 
         return true;
+    }
+
+    /**
+     * Whether the current request is for the attempt-processing script.
+     *
+     * Browser flow only. Attempts finished through mod_quiz_process_attempt (the Moodle
+     * app and any client of the official mobile service) reach
+     * quiz_attempt::process_attempt() without loading this script, so the option has
+     * no effect there (stated in the help string and README.md).
+     *
+     * @return bool True for mod/quiz/processattempt.php.
+     */
+    public static function is_target_script(): bool {
+        global $SCRIPT;
+
+        return isset($SCRIPT) && $SCRIPT === self::PROCESS_ATTEMPT_SCRIPT;
     }
 }

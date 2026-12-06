@@ -59,6 +59,34 @@ class option {
     }
 
     /**
+     * The quiz course module of a user's own attempt.
+     *
+     * Reads the quiz recorded on the attempt, so the answer cannot be steered by a
+     * cmid the browser posts. Another user's attempt, a missing attempt and a quiz
+     * whose course module is gone all answer 0, which is_shown() reads as Show.
+     *
+     * @param int $attemptid Attempt id, from quiz_attempts.
+     * @param int $userid The user who must own the attempt.
+     * @return int The course module id, or 0 when there is none to act on.
+     */
+    public static function attempt_cmid(int $attemptid, int $userid): int {
+        global $DB;
+
+        if ($attemptid <= 0 || $userid <= 0) {
+            return 0;
+        }
+
+        $sql = "SELECT cm.id
+                  FROM {quiz_attempts} qa
+                  JOIN {course_modules} cm ON cm.instance = qa.quiz
+                  JOIN {modules} m ON m.id = cm.module AND m.name = :modname
+                 WHERE qa.id = :attemptid AND qa.userid = :userid";
+        $cmid = $DB->get_field_sql($sql, ['modname' => 'quiz', 'attemptid' => $attemptid, 'userid' => $userid]);
+
+        return $cmid ? (int) $cmid : 0;
+    }
+
+    /**
      * Store the option for a course module, inserting or updating as needed.
      *
      * Writing the same value again is a no-op and fires no event, so callers may

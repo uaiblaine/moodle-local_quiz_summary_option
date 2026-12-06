@@ -58,6 +58,10 @@ class restore_local_quiz_summary_option_plugin extends restore_local_plugin {
      * @return void
      */
     public function process_local_quiz_summary_option($data) {
+        // The backup writes this element for quizzes only; a backup file is still input.
+        if ($this->task->get_modulename() !== 'quiz') {
+            return;
+        }
         option::set((int) $this->task->get_moduleid(), !empty($data['show_summary']), false);
     }
 }

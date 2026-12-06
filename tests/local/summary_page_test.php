@@ -61,27 +61,40 @@ final class summary_page_test extends \advanced_testcase {
     }
 
     /**
-     * Create a real quiz with the summary page hidden and return its cmid.
+     * Create a quiz with one question and a student's attempt on it, as that student.
      *
-     * @return int
+     * @param bool|null $show Stored option for the quiz: true Show, false Hide, null no row.
+     * @return array The attempt id, the quiz's cmid and the student's user id, keyed by name.
      */
-    private function create_hidden_quiz(): int {
-        $course = $this->getDataGenerator()->create_course();
-        $quiz = $this->getDataGenerator()->create_module('quiz', ['course' => $course->id]);
-        option::set((int) $quiz->cmid, false);
+    private function create_attempt(?bool $show): array {
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $student = $generator->create_and_enrol($course, 'student');
 
-        return (int) $quiz->cmid;
+        /** @var \mod_quiz_generator $quizgenerator */
+        $quizgenerator = $generator->get_plugin_generator('mod_quiz');
+        $quizobj = $quizgenerator->create_test_quiz([['TF1', 1, 'truefalse']], ['course' => $course->id]);
+        $cmid = (int) $quizobj->get_cmid();
+        if ($show !== null) {
+            option::set($cmid, $show);
+        }
+
+        $this->setUser($student);
+        $attempt = $quizgenerator->create_attempt($quizobj->get_quizid(), $student->id);
+
+        return ['attemptid' => (int) $attempt->id, 'cmid' => $cmid, 'userid' => (int) $student->id];
     }
 
     /**
      * The POST a student's browser sends when finishing an attempt from the last page.
      *
-     * @param int $cmid Course module id.
+     * @param array $attempt An attempt from create_attempt().
      * @return array
      */
-    private function base_request(int $cmid): array {
+    private function base_request(array $attempt): array {
         return [
-            'cmid' => $cmid,
+            'attempt' => $attempt['attemptid'],
+            'cmid' => $attempt['cmid'],
             'nextpage' => -1,
             'thispage' => 0,
             'next' => 'Finish attempt ...',
@@ -123,7 +136,9 @@ final class summary_page_test extends \advanced_testcase {
             'timer submit from the last page' => [['next' => null, 'thispage' => 0], false],
             'previous page' => [['next' => null, 'previous' => 1, 'thispage' => 3, 'nextpage' => 4], false],
             'summary page own finish button' => [['next' => null, 'nextpage' => null, 'thispage' => null], false],
-            'no cmid supplied' => [['cmid' => null], false],
+            'no cmid supplied' => [['cmid' => null], true],
+            'no attempt supplied' => [['attempt' => null], false],
+            'attempt id zero' => [['attempt' => 0], false],
         ];
     }
 
@@ -137,9 +152,9 @@ final class summary_page_test extends \advanced_testcase {
     #[DataProvider('request_provider')]
     public function test_only_a_last_page_finish_is_rewritten(array $overrides, bool $expected): void {
         $this->resetAfterTest();
-        $cmid = $this->create_hidden_quiz();
+        $attempt = $this->create_attempt(false);
 
-        $this->arrange(array_merge($this->base_request($cmid), $overrides));
+        $this->arrange(array_merge($this->base_request($attempt), $overrides));
 
         $this->assertSame($expected, summary_page::maybe_skip());
         $this->assertSame($expected, array_key_exists('finishattempt', $_GET));
@@ -152,11 +167,10 @@ final class summary_page_test extends \advanced_testcase {
      */
     public function test_the_stored_option_decides(): void {
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
-        $quiz = $this->getDataGenerator()->create_module('quiz', ['course' => $course->id]);
-        $cmid = (int) $quiz->cmid;
+        $attempt = $this->create_attempt(null);
+        $cmid = $attempt['cmid'];
 
-        $this->arrange($this->base_request($cmid));
+        $this->arrange($this->base_request($attempt));
         $this->assertFalse(summary_page::maybe_skip(), 'No stored row must mean the summary page is shown.');
 
         option::set($cmid, true);
@@ -169,21 +183,53 @@ final class summary_page_test extends \advanced_testcase {
     }
 
     /**
-     * A cmid that has no row of its own is not affected by another quiz's setting.
+     * The quiz recorded on the attempt decides, never the cmid the browser posts.
+     *
+     * The posted cmid is the convenient fact: it is client-supplied and core checks
+     * it against the attempt only after this hook has run.
      *
      * @return void
      */
-    public function test_the_option_is_scoped_to_its_own_quiz(): void {
+    public function test_the_attempts_own_quiz_decides_not_the_posted_cmid(): void {
         $this->resetAfterTest();
-        $hidden = $this->create_hidden_quiz();
-        $course = $this->getDataGenerator()->create_course();
-        $other = (int) $this->getDataGenerator()->create_module('quiz', ['course' => $course->id])->cmid;
+        $hidden = $this->create_attempt(false);
+        $shown = $this->create_attempt(true);
 
-        $this->arrange($this->base_request($other));
+        // The student's attempt is on a Show quiz; posting a Hide quiz's cmid must not skip.
+        $this->arrange(['cmid' => $hidden['cmid']] + $this->base_request($shown));
+        $this->assertFalse(summary_page::maybe_skip());
+        $this->assertArrayNotHasKey('finishattempt', $_GET);
+
+        // Control: the same request once the attempt's own quiz is set to Hide.
+        option::set($shown['cmid'], false);
+        $this->arrange(['cmid' => $hidden['cmid']] + $this->base_request($shown));
+        $this->assertTrue(summary_page::maybe_skip());
+        $this->assertSame(1, $_GET['finishattempt']);
+    }
+
+    /**
+     * Only the attempt's owner gets the rewrite; another user's attempt id is ignored.
+     *
+     * @return void
+     */
+    public function test_another_users_attempt_is_not_rewritten(): void {
+        $this->resetAfterTest();
+        $attempt = $this->create_attempt(false);
+        $intruder = $this->getDataGenerator()->create_user();
+
+        $this->setUser($intruder);
+        $this->arrange($this->base_request($attempt));
+        $this->assertFalse(summary_page::maybe_skip());
+        $this->assertArrayNotHasKey('finishattempt', $_GET);
+
+        // A visitor who is not logged in gets the same answer.
+        $this->setUser(null);
         $this->assertFalse(summary_page::maybe_skip());
 
-        $this->arrange($this->base_request($hidden));
+        // Control: the owner sending the identical request.
+        $this->setUser($attempt['userid']);
         $this->assertTrue(summary_page::maybe_skip());
+        $this->assertSame(1, $_GET['finishattempt']);
     }
 
     /**
@@ -197,8 +243,7 @@ final class summary_page_test extends \advanced_testcase {
      */
     public function test_other_scripts_are_left_alone(): void {
         $this->resetAfterTest();
-        $cmid = $this->create_hidden_quiz();
-        $request = $this->base_request($cmid);
+        $request = $this->base_request($this->create_attempt(false));
 
         foreach (['/webservice/rest/server.php', '/mod/quiz/summary.php', '/course/view.php'] as $script) {
             $this->arrange($request, $script);

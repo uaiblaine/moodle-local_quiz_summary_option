@@ -6,7 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+### Security
+
+- **The summary page decision reads the quiz recorded on the attempt**, restricted to the
+  current user's own attempts, instead of the `cmid` the browser posts. Core checks that `cmid`
+  against the attempt only after the plugin has decided, so the plugin no longer leans on it.
+  A finish request without `cmid` now follows the attempt's own quiz (2026100501).
+- **Restore writes the option onto quizzes only.** A backup file carrying the element under
+  another module type no longer gives that module a row.
+
 ### Changed
+
+- The `after_config` callback checks the requested script before reading the plugin's
+  configuration, so other requests pay nothing.
+- First Behat feature: *Finish attempt ...* on the last page submits a quiz whose summary page is
+  hidden, and opens the summary page otherwise, in a real request.
 
 - **Moodle 5.3 only.** `$plugin->supported` is `[503, 503]` and `$plugin->requires`
   is Moodle 5.3.0 (2026100500); CI runs one Moodle 5.03 job with the full PHP x
