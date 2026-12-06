@@ -68,7 +68,7 @@ Any change to `db/hooks.php`, `db/events.php` or `db/tasks.php` needs a
 
 ```
 lib.php                              Only the two course module form callbacks.
-classes/local/option.php             Storage: is_shown/set/delete/purge_orphans + SHOW/HIDE.
+classes/local/option.php             Storage: is_shown/attempt_cmid/set/delete/purge_orphans + SHOW/HIDE.
 classes/local/summary_page.php       The request-time decision. Read its comments before editing.
 classes/hook_callbacks.php           \core\hook\after_config entry point.
 classes/observer.php                 course_module_deleted -> option::delete().
@@ -83,8 +83,12 @@ backup/moodle2/                      Module-level backup and restore of the stor
 **The `nextpage == -1` guard in `summary_page::maybe_skip()` is a safety
 mechanism, not an accident.** `mod/quiz/attempt.php` stamps `nextpage = -1` into
 the attempt form only when `is_last_page()` is true, so it is the plugin's only
-proof that the student is on the last page — nothing else is available that
-early in the request. Replacing it with core's own `$page` computation (which
+signal that the student is on the last page — nothing else is available that
+early in the request. It is a navigation guard, not a security control: the
+field is posted by the browser, and a student may post `finishattempt` for
+their own attempt anyway. The quiz itself comes from the attempt row
+(`option::attempt_cmid()`, the current user's own attempts only), never from the
+posted `cmid`: core compares that `cmid` with the attempt only after the hook. Replacing it with core's own `$page` computation (which
 would also match `thispage == -1`) looks like a bug fix and is not: the
 navigation block's *Finish attempt ...* link is hijacked by
 `mod/quiz/module.js` into `nav_to_page(-1)` from **any** page, so the wider
@@ -211,7 +215,14 @@ plugin's first AMD source, tracked `amd/build`, grunt, eslint and Behat.
   had two tests that returned at the second guard and asserted nothing.
 - `tests/backup_restore_test.php` copies core's `backup_and_restore()` helper
   shape: `MODE_IMPORT` on the backup side leaves the result unzipped so the
-  restore controller can read it back directly.
+  restore controller can read it back directly, and lets a test edit the
+  backup's XML before the restore.
+- The request decision reads the attempt row, so `summary_page_test` and
+  `hook_callbacks_test` create a real attempt (`mod_quiz` generator's
+  `create_test_quiz()` and `create_attempt()`) as the student who owns it.
+- `tests/behat/summary_page.feature` is the only proof of the rewrite in a real
+  request (hook order, `$SCRIPT`, `optional_param()` reading `$_GET`); the PHPUnit
+  tests call the decision directly.
 
 ## When in doubt
 

@@ -40,6 +40,11 @@ class hook_callbacks {
             return;
         }
 
+        // The hook runs on every request; only one script concerns this plugin.
+        if (!summary_page::is_target_script()) {
+            return;
+        }
+
         /* \core\hook\manager registers db/hooks.php callbacks for every plugin on disk
            (it lists them with core_component::get_plugin_list()), whereas the legacy
            callback path skipped plugins not installed yet. Without this check, code

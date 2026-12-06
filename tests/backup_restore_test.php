@@ -45,17 +45,16 @@ final class backup_restore_test extends \advanced_testcase {
     private $copycount = 0;
 
     /**
-     * Back a course up and restore it into a brand new course.
+     * Back a course up into an unzipped backup directory.
      *
-     * MODE_IMPORT on the backup side leaves the result as a directory rather than a
-     * zip, which is what lets the restore controller read it straight back; this
-     * mirrors core's own backup_and_restore() helper in
-     * backup/moodle2/tests/moodle2_test.php.
+     * MODE_IMPORT leaves the result as a directory rather than a zip, which is what
+     * lets the restore controller read it straight back; this mirrors core's own
+     * backup_and_restore() helper in backup/moodle2/tests/moodle2_test.php.
      *
-     * @param \stdClass $course The course to copy.
-     * @return int Id of the new course.
+     * @param \stdClass $course The course to back up.
+     * @return string The backup id, also the name of its directory under the backup temp dir.
      */
-    private function backup_and_restore(\stdClass $course): int {
+    private function backup(\stdClass $course): string {
         global $CFG, $USER;
 
         $CFG->backup_file_logger_level = backup::LOG_NONE;
@@ -73,6 +72,19 @@ final class backup_restore_test extends \advanced_testcase {
         $backupid = $bc->get_backupid();
         $bc->execute_plan();
         $bc->destroy();
+
+        return $backupid;
+    }
+
+    /**
+     * Restore a backup directory into a brand new course.
+     *
+     * @param string $backupid The backup id from backup().
+     * @param \stdClass $course The original course, for the new course's names.
+     * @return int Id of the new course.
+     */
+    private function restore(string $backupid, \stdClass $course): int {
+        global $USER;
 
         $newcourseid = restore_dbops::create_new_course(
             $course->fullname,
@@ -94,6 +106,16 @@ final class backup_restore_test extends \advanced_testcase {
         $rc->destroy();
 
         return $newcourseid;
+    }
+
+    /**
+     * Back a course up and restore it into a brand new course.
+     *
+     * @param \stdClass $course The course to copy.
+     * @return int Id of the new course.
+     */
+    private function backup_and_restore(\stdClass $course): int {
+        return $this->restore($this->backup($course), $course);
     }
 
     /**
@@ -170,5 +192,47 @@ final class backup_restore_test extends \advanced_testcase {
 
         $this->assertFalse(option::is_shown($this->find_quiz_cmid($first, 'Hidden summary')));
         $this->assertFalse(option::is_shown($this->find_quiz_cmid($second, 'Hidden summary')));
+    }
+
+    /**
+     * The option element is restored onto quizzes only, whatever the backup file holds.
+     *
+     * The backup side writes the element for quizzes only, so this copies the quiz's
+     * element into a forum's module.xml, as a hand-edited backup could.
+     *
+     * @return void
+     */
+    public function test_an_element_under_another_module_type_is_ignored(): void {
+        global $CFG, $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $quiz = $this->getDataGenerator()->create_module('quiz', ['course' => $course->id, 'name' => 'Hidden summary']);
+        $forum = $this->getDataGenerator()->create_module('forum', ['course' => $course->id, 'name' => 'Forum']);
+        option::set((int) $quiz->cmid, false);
+
+        $backupid = $this->backup($course);
+        $dir = $CFG->tempdir . '/backup/' . $backupid . '/activities/';
+        $quizxml = file_get_contents($dir . 'quiz_' . $quiz->cmid . '/module.xml');
+        $this->assertSame(1, preg_match(
+            '~<plugin_local_quiz_summary_option_module>.*</plugin_local_quiz_summary_option_module>~s',
+            $quizxml,
+            $element
+        ));
+        $forumfile = $dir . 'forum_' . $forum->cmid . '/module.xml';
+        $forumxml = file_get_contents($forumfile);
+        $this->assertStringNotContainsString('plugin_local_quiz_summary_option_module', $forumxml);
+        file_put_contents($forumfile, str_replace('</module>', $element[0] . '</module>', $forumxml));
+
+        $newcourseid = $this->restore($backupid, $course);
+
+        $forums = get_fast_modinfo($newcourseid)->get_instances_of('forum');
+        $this->assertCount(1, $forums);
+        $restoredforum = (int) reset($forums)->id;
+        $this->assertFalse($DB->record_exists(option::TABLE, ['cmid' => $restoredforum]));
+
+        // Control: the quiz's own element, in the same restore, is restored.
+        $this->assertFalse(option::is_shown($this->find_quiz_cmid($newcourseid, 'Hidden summary')));
     }
 }

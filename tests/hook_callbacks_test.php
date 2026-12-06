@@ -62,19 +62,33 @@ final class hook_callbacks_test extends \advanced_testcase {
     }
 
     /**
-     * Arrange a last-page finish request for a quiz whose summary page is hidden.
+     * Arrange a student's last-page finish request on a quiz whose summary page is hidden.
      *
      * @return int The course module id.
      */
     private function arrange_hidden_finish_request(): int {
         global $SCRIPT;
 
-        $course = $this->getDataGenerator()->create_course();
-        $cmid = (int) $this->getDataGenerator()->create_module('quiz', ['course' => $course->id])->cmid;
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $student = $generator->create_and_enrol($course, 'student');
+        /** @var \mod_quiz_generator $quizgenerator */
+        $quizgenerator = $generator->get_plugin_generator('mod_quiz');
+        $quizobj = $quizgenerator->create_test_quiz([['TF1', 1, 'truefalse']], ['course' => $course->id]);
+        $cmid = (int) $quizobj->get_cmid();
         option::set($cmid, false);
 
+        $this->setUser($student);
+        $attempt = $quizgenerator->create_attempt($quizobj->get_quizid(), $student->id);
+
         $SCRIPT = summary_page::PROCESS_ATTEMPT_SCRIPT;
-        $_POST = ['cmid' => $cmid, 'nextpage' => -1, 'thispage' => 0, 'next' => 'Finish attempt ...'];
+        $_POST = [
+            'attempt' => (int) $attempt->id,
+            'cmid' => $cmid,
+            'nextpage' => -1,
+            'thispage' => 0,
+            'next' => 'Finish attempt ...',
+        ];
 
         return $cmid;
     }
@@ -148,12 +162,13 @@ final class hook_callbacks_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->arrange_hidden_finish_request();
 
+        $version = get_config('local_quiz_summary_option', 'version');
         unset_config('version', 'local_quiz_summary_option');
         hook_callbacks::after_config(new \core\hook\after_config());
         $this->assertArrayNotHasKey('finishattempt', $_GET);
 
-        // Control: with a version marker present again, the request is rewritten.
-        set_config('version', 2026082700, 'local_quiz_summary_option');
+        // Control: with the installed version restored, the request is rewritten.
+        set_config('version', $version, 'local_quiz_summary_option');
         hook_callbacks::after_config(new \core\hook\after_config());
         $this->assertSame(1, $_GET['finishattempt']);
     }
