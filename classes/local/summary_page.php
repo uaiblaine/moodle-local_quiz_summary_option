@@ -49,6 +49,31 @@ class summary_page {
             return false;
         }
 
+        /* Core refuses a request without a login or a valid session key only after
+           this hook, so the same two refusals come first here: a request core will
+           refuse is never rewritten and never reaches the database. confirm_sesskey()
+           with an empty argument would call required_param() and throw, hence the
+           explicit empty check. A guest is logged in but owns no attempt to finish. */
+        if (!isloggedin() || isguestuser()) {
+            return false;
+        }
+        $sesskey = optional_param('sesskey', '', PARAM_RAW);
+        if ($sesskey === '' || !confirm_sesskey($sesskey)) {
+            return false;
+        }
+
+        /* A request that already carries finishattempt or timeup decides about
+           finishing itself: processattempt.php reads finishattempt from $_POST
+           before $_GET, so a posted value would win over the rewrite, and the timer's
+           submission is core's to handle (an overdue attempt goes to the summary
+           page whatever the setting says). */
+        if (optional_param('finishattempt', null, PARAM_RAW) !== null) {
+            return false;
+        }
+        if (optional_param('timeup', false, PARAM_BOOL)) {
+            return false;
+        }
+
         /* nextpage is a hidden field that mod/quiz/attempt.php sets to -1 only when
            is_last_page() is true, so it is the only signal that the student is on the
            last page. It is a navigation guard, not a security control: the field is
@@ -65,25 +90,27 @@ class summary_page {
            attempt ..." submit button, which posts next; and the navigation block
            link, which mod/quiz/module.js rewrites to thispage = -1 after blanking
            the submit button's name, so next is absent. Anything else reaching this
-           point — the timer auto-submit, a plain "Previous page" — must be left to
-           core. */
-        $next = optional_param('next', null, PARAM_TEXT);
-        if ($next === null && optional_param('thispage', 0, PARAM_INT) !== -1) {
+           point, such as a plain "Previous page", must be left to core. next is
+           cleaned as PARAM_BOOL, exactly as processattempt.php cleans it, so a value
+           core reads as "do not advance" ("0", "off", "") is not read here as a
+           request for the summary page. */
+        $next = optional_param('next', false, PARAM_BOOL);
+        if (!$next && optional_param('thispage', 0, PARAM_INT) !== -1) {
             return false;
         }
 
         /* The quiz comes from the attempt record, restricted to the current user's own
            attempts; the posted cmid is not read. Core checks that cmid against the
            attempt only after this hook has run, and processattempt.php refuses another
-           user's attempt only after require_login(), so neither may decide here. A
-           visitor who is not logged in has no attempts and gets the summary page. */
+           user's attempt only after require_login(), so neither may decide here. */
         $cmid = option::attempt_cmid(optional_param('attempt', 0, PARAM_INT), (int) ($USER->id ?? 0));
         if (option::is_shown($cmid)) {
             return false;
         }
 
         /* processattempt.php reads finishattempt through optional_param, which
-           consults $_POST and then $_GET, after config.php has returned. */
+           consults $_POST and then $_GET, after config.php has returned; a posted
+           finishattempt was refused above, so this value is the one core reads. */
         $_GET['finishattempt'] = 1;
 
         return true;

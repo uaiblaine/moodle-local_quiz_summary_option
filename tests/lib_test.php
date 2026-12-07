@@ -247,6 +247,36 @@ final class lib_test extends \advanced_testcase {
     }
 
     /**
+     * A value that is neither of the select's options leaves the stored value alone.
+     *
+     * The select exports null for a posted value outside its options, and a caller of
+     * update_module() can set anything; neither may be stored as Show.
+     *
+     * @return void
+     */
+    public function test_post_actions_keeps_the_stored_value_on_an_unknown_value(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $cmid = $this->create_quiz_cmid();
+        option::set($cmid, false);
+
+        foreach ([null, '', 'show', '1', 1, true] as $value) {
+            $moduleinfo = $this->moduleinfo($cmid, option::HIDE);
+            $moduleinfo->local_quiz_summary_option = $value;
+            local_quiz_summary_option_coursemodule_edit_post_actions($moduleinfo, null);
+            $this->assertSame(
+                0,
+                (int) $DB->get_field('local_quiz_summary_option', 'show_summary', ['cmid' => $cmid]),
+                'Value ' . var_export($value, true) . ' must not be stored.'
+            );
+        }
+
+        // Control: the select's own Show value does rewrite it.
+        local_quiz_summary_option_coursemodule_edit_post_actions($this->moduleinfo($cmid, option::SHOW), null);
+        $this->assertSame(1, (int) $DB->get_field('local_quiz_summary_option', 'show_summary', ['cmid' => $cmid]));
+    }
+
+    /**
      * A moduleinfo without the property leaves the stored value alone.
      *
      * Core's update_module() API adds only modulename, scale and type to the caller's

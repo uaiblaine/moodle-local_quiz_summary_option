@@ -107,6 +107,53 @@ final class option_test extends \advanced_testcase {
     }
 
     /**
+     * Show on a module without a row writes nothing and logs nothing: no row already means Show.
+     *
+     * @return void
+     */
+    public function test_show_without_a_row_is_not_a_change(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $cmid = $this->create_quiz_cmid();
+
+        $sink = $this->redirectEvents();
+        option::set($cmid, true);
+        $this->assertCount(0, $sink->get_events());
+        $this->assertFalse($DB->record_exists(option::TABLE, ['cmid' => $cmid]));
+        $this->assertTrue(option::is_shown($cmid));
+
+        // Control: Hide on the same module writes a row and logs it.
+        option::set($cmid, false);
+        $this->assertCount(1, $sink->get_events());
+        $this->assertTrue($DB->record_exists(option::TABLE, ['cmid' => $cmid]));
+        $sink->close();
+    }
+
+    /**
+     * A batch size below 1 is refused, since a zero limit would load every orphan at once.
+     *
+     * @return void
+     */
+    public function test_purge_orphans_refuses_a_batch_size_below_one(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $DB->insert_record(option::TABLE, ['cmid' => 9000001, 'show_summary' => 0]);
+
+        foreach ([0, -1] as $batchsize) {
+            try {
+                option::purge_orphans($batchsize);
+                $this->fail("Batch size $batchsize must be refused.");
+            } catch (\coding_exception $e) {
+                $this->assertSame(1, $DB->count_records(option::TABLE));
+            }
+        }
+
+        // Control: a batch size of 1 removes the orphan.
+        $this->assertSame(1, option::purge_orphans(1));
+        $this->assertSame(0, $DB->count_records(option::TABLE));
+    }
+
+    /**
      * Restore writes without logging, because the change belongs to the restore.
      *
      * @return void

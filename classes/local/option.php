@@ -90,7 +90,8 @@ class option {
      * Store the option for a course module, inserting or updating as needed.
      *
      * Writing the same value again is a no-op and fires no event, so callers may
-     * call this unconditionally.
+     * call this unconditionally. Show on a module without a row is the same value
+     * again: a missing row already means Show, so nothing is written or logged.
      *
      * @param int $cmid Course module id.
      * @param bool $show True to show the summary page, false to skip it.
@@ -117,6 +118,8 @@ class option {
             }
             $DB->update_record(self::TABLE, ['id' => $existing->id, 'show_summary' => $value]);
             $id = (int) $existing->id;
+        } else if ($show) {
+            return;
         } else {
             $id = (int) $DB->insert_record(self::TABLE, ['cmid' => $cmid, 'show_summary' => $value]);
         }
@@ -146,11 +149,16 @@ class option {
      * restore or import that deletes the current contents leave rows behind. This
      * sweep covers every deletion path.
      *
-     * @param int $batchsize How many rows to delete per statement.
+     * @param int $batchsize How many rows to delete per statement; at least 1.
      * @return int Number of rows removed.
+     * @throws \coding_exception When $batchsize is below 1, which would lift the limit.
      */
     public static function purge_orphans(int $batchsize = 500): int {
         global $DB;
+
+        if ($batchsize < 1) {
+            throw new \coding_exception('purge_orphans() needs a batch size of at least 1.');
+        }
 
         /* Deleted in batches through an explicit id list rather than one correlated
            DELETE: MySQL and MariaDB refuse a subquery that names the table being

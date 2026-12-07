@@ -69,13 +69,15 @@ Any change to `db/hooks.php`, `db/events.php` or `db/tasks.php` needs a
 ```
 lib.php                              Only the two course module form callbacks.
 classes/local/option.php             Storage: is_shown/attempt_cmid/set/delete/purge_orphans + SHOW/HIDE.
+                                     A missing row is Show: set() writes and logs nothing for
+                                     Show on a module without a row (no audit entry by design).
 classes/local/summary_page.php       The request-time decision. Read its comments before editing.
 classes/hook_callbacks.php           \core\hook\after_config entry point.
 classes/observer.php                 course_module_deleted -> option::delete().
 classes/task/cleanup_orphans.php     Daily sweep for rows whose cm has gone.
 classes/event/summary_option_updated.php
-classes/tests/test_form.php          moodleform_mod stub for the form callback tests.
 backup/moodle2/                      Module-level backup and restore of the stored flag.
+tests/classes/test_form.php          moodleform_mod stub for the form callback tests (PHPUnit autoload only).
 ```
 
 ## Architecture gotchas
@@ -88,7 +90,12 @@ early in the request. It is a navigation guard, not a security control: the
 field is posted by the browser, and a student may post `finishattempt` for
 their own attempt anyway. The quiz itself comes from the attempt row
 (`option::attempt_cmid()`, the current user's own attempts only), never from the
-posted `cmid`: core compares that `cmid` with the attempt only after the hook. Replacing it with core's own `$page` computation (which
+posted `cmid`: core compares that `cmid` with the attempt only after the hook.
+Before the attempt is looked up, `maybe_skip()` refuses what core will refuse later
+(no login, the guest user, no valid `sesskey`) and leaves a request that already
+carries `finishattempt` or `timeup` to core. `next` is cleaned as `PARAM_BOOL`,
+exactly as `processattempt.php` cleans it: any other cleaning reads values core
+treats as "do not advance" as a request for the summary page. Replacing it with core's own `$page` computation (which
 would also match `thispage == -1`) looks like a bug fix and is not: the
 navigation block's *Finish attempt ...* link is hijacked by
 `mod/quiz/module.js` into `nav_to_page(-1)` from **any** page, so the wider
@@ -151,7 +158,7 @@ overwrite the teacher's choice. Publish it on the edit path only: on the add pat
 the property would override the site default `apply_admin_defaults()` is entitled
 to set. Both are mutation-covered in `tests/lib_test.php`.
 
-**`classes/tests/test_form.php` inherits `$current` and `get_current()` from
+**`tests/classes/test_form.php` inherits `$current` and `get_current()` from
 `moodleform_mod` on purpose.** `moodleform_mod` declares `protected $current` and
 its own getter, so redeclaring the property as `private` is a PHP fatal, and
 overriding `get_current()` to build a fresh object each call would make the stub

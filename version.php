@@ -26,7 +26,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_quiz_summary_option';
-$plugin->version = 2026100501;
+$plugin->version = 2026100502;
 $plugin->requires = 2026100500;
 $plugin->maturity = MATURITY_STABLE;
 $plugin->release = 'v5.3.0.1';

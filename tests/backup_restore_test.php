@@ -23,6 +23,7 @@ use local_quiz_summary_option\local\option;
 use restore_controller;
 use restore_dbops;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -234,5 +235,55 @@ final class backup_restore_test extends \advanced_testcase {
 
         // Control: the quiz's own element, in the same restore, is restored.
         $this->assertFalse(option::is_shown($this->find_quiz_cmid($newcourseid, 'Hidden summary')));
+    }
+
+    /**
+     * Malformed show_summary values in a backup file.
+     *
+     * A missing or empty tag is not among them: core's restore parser skips an element
+     * whose tags are all empty (simplified_parser_processor::process_chunk()), so such an
+     * element never reaches the plugin.
+     *
+     * @return array
+     */
+    public static function malformed_value_provider(): array {
+        return [
+            'not 0 or 1' => ['<show_summary>2</show_summary>'],
+            'text' => ['<show_summary>no</show_summary>'],
+            'padded 1' => ['<show_summary> 1</show_summary>'],
+        ];
+    }
+
+    /**
+     * A malformed show_summary is skipped, leaving the restored quiz on Show.
+     *
+     * A second Hide quiz in the same backup, left as written, is the control.
+     *
+     * @param string $replacement What replaces the backed up show_summary tag.
+     * @return void
+     */
+    #[DataProvider('malformed_value_provider')]
+    public function test_a_malformed_value_is_not_restored(string $replacement): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $edited = $this->getDataGenerator()->create_module('quiz', ['course' => $course->id, 'name' => 'Edited']);
+        $this->getDataGenerator()->create_module('quiz', ['course' => $course->id, 'name' => 'Untouched']);
+        option::set((int) $edited->cmid, false);
+        option::set((int) $this->find_quiz_cmid((int) $course->id, 'Untouched'), false);
+
+        $backupid = $this->backup($course);
+        $file = $CFG->tempdir . '/backup/' . $backupid . '/activities/quiz_' . $edited->cmid . '/module.xml';
+        $xml = file_get_contents($file);
+        $this->assertSame(1, substr_count($xml, '<show_summary>0</show_summary>'));
+        file_put_contents($file, str_replace('<show_summary>0</show_summary>', $replacement, $xml));
+
+        $newcourseid = $this->restore($backupid, $course);
+
+        $this->assertTrue(option::is_shown($this->find_quiz_cmid($newcourseid, 'Edited')));
+        // Control: the untouched element in the same restore is restored as Hide.
+        $this->assertFalse(option::is_shown($this->find_quiz_cmid($newcourseid, 'Untouched')));
     }
 }
