@@ -114,10 +114,15 @@ function local_quiz_summary_option_coursemodule_edit_post_actions($moduleinfo, $
         return $moduleinfo;
     }
 
-    option::set(
-        (int) $moduleinfo->coursemodule,
-        $moduleinfo->local_quiz_summary_option !== option::HIDE
-    );
+    /* Only the select's two values are stored. The select exports null for a posted
+       value that is not one of its options, and update_module() passes on whatever
+       the caller set; neither may be read as Show and overwrite a stored Hide. */
+    $value = $moduleinfo->local_quiz_summary_option;
+    if ($value !== option::SHOW && $value !== option::HIDE) {
+        return $moduleinfo;
+    }
+
+    option::set((int) $moduleinfo->coursemodule, $value === option::SHOW);
 
     return $moduleinfo;
 }

@@ -104,6 +104,10 @@ final class summary_page_test extends \advanced_testcase {
     /**
      * Install a request into the superglobals optional_param() reads.
      *
+     * The session key of the user current at this call is added unless the request
+     * names sesskey itself, as the attempt form always posts it. A user switch makes a
+     * new session key, so arrange again after setUser().
+     *
      * @param array $params Request parameters. A null value removes the parameter.
      * @param string $script Value of the $SCRIPT global.
      * @return void
@@ -111,6 +115,9 @@ final class summary_page_test extends \advanced_testcase {
     private function arrange(array $params, string $script = summary_page::PROCESS_ATTEMPT_SCRIPT): void {
         global $SCRIPT;
 
+        if (!array_key_exists('sesskey', $params)) {
+            $params['sesskey'] = sesskey();
+        }
         $SCRIPT = $script;
         $_GET = [];
         $_POST = array_filter($params, static function ($value) {
@@ -139,6 +146,17 @@ final class summary_page_test extends \advanced_testcase {
             'no cmid supplied' => [['cmid' => null], true],
             'no attempt supplied' => [['attempt' => null], false],
             'attempt id zero' => [['attempt' => 0], false],
+            'next posted as 0, which core reads as false' => [['next' => '0'], false],
+            'next posted empty, which core reads as false' => [['next' => ''], false],
+            'next posted as off, which core reads as false' => [['next' => 'off'], false],
+            'next posted as 1' => [['next' => '1'], true],
+            'timer submit carrying next' => [['timeup' => 1], false],
+            'timeup posted as 0' => [['timeup' => 0], true],
+            'finishattempt already posted as 0' => [['finishattempt' => 0], false],
+            'finishattempt already posted as 1' => [['finishattempt' => 1], false],
+            'no session key' => [['sesskey' => null], false],
+            'empty session key' => [['sesskey' => ''], false],
+            'wrong session key' => [['sesskey' => 'notthekey'], false],
         ];
     }
 
@@ -224,12 +242,45 @@ final class summary_page_test extends \advanced_testcase {
 
         // A visitor who is not logged in gets the same answer.
         $this->setUser(null);
+        $this->arrange($this->base_request($attempt));
         $this->assertFalse(summary_page::maybe_skip());
 
         // Control: the owner sending the identical request.
         $this->setUser($attempt['userid']);
+        $this->arrange($this->base_request($attempt));
         $this->assertTrue(summary_page::maybe_skip());
         $this->assertSame(1, $_GET['finishattempt']);
+    }
+
+    /**
+     * The guest user is refused before the attempt is looked up, even owning one.
+     *
+     * A guest cannot normally start a quiz attempt; the attempt is made directly so
+     * that only the guest check can refuse the request.
+     *
+     * @return void
+     */
+    public function test_the_guest_user_is_not_rewritten(): void {
+        $this->resetAfterTest();
+        $attempt = $this->create_attempt(false);
+
+        /** @var \mod_quiz_generator $quizgenerator */
+        $quizgenerator = $this->getDataGenerator()->get_plugin_generator('mod_quiz');
+        $quizid = (int) get_coursemodule_from_id('quiz', $attempt['cmid'], 0, false, MUST_EXIST)->instance;
+        $guest = guest_user();
+        $this->setGuestUser();
+        $guestattempt = $quizgenerator->create_attempt($quizid, $guest->id);
+        $this->assertTrue(isguestuser());
+        $this->assertSame($attempt['cmid'], option::attempt_cmid((int) $guestattempt->id, (int) $guest->id));
+
+        $this->arrange(['attempt' => (int) $guestattempt->id] + $this->base_request($attempt));
+        $this->assertFalse(summary_page::maybe_skip());
+        $this->assertArrayNotHasKey('finishattempt', $_GET);
+
+        // Control: the student's own attempt on the same quiz.
+        $this->setUser($attempt['userid']);
+        $this->arrange($this->base_request($attempt));
+        $this->assertTrue(summary_page::maybe_skip());
     }
 
     /**

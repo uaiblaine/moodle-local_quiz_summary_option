@@ -88,6 +88,7 @@ final class hook_callbacks_test extends \advanced_testcase {
             'nextpage' => -1,
             'thispage' => 0,
             'next' => 'Finish attempt ...',
+            'sesskey' => sesskey(),
         ];
 
         return $cmid;

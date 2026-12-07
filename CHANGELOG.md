@@ -14,11 +14,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   A finish request without `cmid` now follows the attempt's own quiz (2026100501).
 - **Restore writes the option onto quizzes only.** A backup file carrying the element under
   another module type no longer gives that module a row.
+- **The finish rewrite follows core's reading of the request** (2026100502). `next` is cleaned
+  as `PARAM_BOOL`, as `processattempt.php` cleans it, so `next=0` or `next=off` is no longer
+  read as a request for the summary page. A request that already carries `finishattempt` or
+  `timeup` is left to core.
+- **The rewrite needs a login and the session key first.** A visitor who is not logged in, the
+  guest user and a request without a valid `sesskey` are refused before the attempt is looked
+  up, as core refuses them later in the same request.
+- **Only the select's two values are stored.** An unknown value on save, such as the `null` the
+  select exports for a value outside its options, leaves the stored option alone instead of
+  turning a Hide into Show.
 
 ### Changed
 
 - The `after_config` callback checks the requested script before reading the plugin's
   configuration, so other requests pay nothing.
+- Saving Show on a quiz without a stored row writes no row and logs no event: a missing row
+  already means Show.
+- Restore accepts `show_summary` `0` or `1` only and skips anything else, which leaves the quiz
+  on Show. Other values already restored as Show; the allowlist makes that explicit. A missing or
+  empty tag never reaches the plugin, since core's restore parser skips an element with no values.
+- `option::purge_orphans()` refuses a batch size below 1, which would have lifted its limit.
+- The form test stub moved from `classes/tests/` to `tests/classes/`, so production sites no
+  longer autoload it.
 - First Behat feature: *Finish attempt ...* on the last page submits a quiz whose summary page is
   hidden, and opens the summary page otherwise, in a real request.
 

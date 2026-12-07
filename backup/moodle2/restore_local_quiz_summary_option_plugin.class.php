@@ -54,14 +54,21 @@ class restore_local_quiz_summary_option_plugin extends restore_local_plugin {
      * restore. No event is logged: the change belongs to the restore, not to a person
      * acting on the quiz.
      *
+     * The backup writes the element for quizzes only, with show_summary 0 or 1, but a
+     * backup file is still input: anything else is skipped, which leaves the restored
+     * quiz without a row and so on the default, Show.
+     *
      * @param array $data The backed up element, holding show_summary.
      * @return void
      */
     public function process_local_quiz_summary_option($data) {
-        // The backup writes this element for quizzes only; a backup file is still input.
         if ($this->task->get_modulename() !== 'quiz') {
             return;
         }
-        option::set((int) $this->task->get_moduleid(), !empty($data['show_summary']), false);
+        $value = (string) ($data['show_summary'] ?? '');
+        if ($value !== '0' && $value !== '1') {
+            return;
+        }
+        option::set((int) $this->task->get_moduleid(), $value === '1', false);
     }
 }
